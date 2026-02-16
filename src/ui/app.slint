@@ -1,0 +1,272 @@
+import { Button, LineEdit, CheckBox, ComboBox, GridBox, VerticalBox, HorizontalBox, GroupBox, SpinBox, TabWidget, ScrollView } from "std-widgets.slint";
+
+export global AppBridge {
+    // Main panel properties
+    in-out property <string> ip-address: "";
+    in-out property <bool> invert-y: false;
+    in-out property <bool> invert-ab: false;
+    in-out property <bool> invert-xy: false;
+
+    // Touch screen state
+    in-out property <bool> touch-pressed: false;
+    in-out property <float> touch-x: 0;
+    in-out property <float> touch-y: 0;
+
+    // Touch button preset display positions
+    in-out property <int> touch-btn1-x: 0;
+    in-out property <int> touch-btn1-y: 0;
+    in-out property <int> touch-btn2-x: 0;
+    in-out property <int> touch-btn2-y: 0;
+    in-out property <bool> touch-btn1-visible: false;
+    in-out property <bool> touch-btn2-visible: false;
+
+    // Button config: current combo indices for all mappable buttons
+    in-out property <int> cfg-button-a: 0;
+    in-out property <int> cfg-button-b: 1;
+    in-out property <int> cfg-button-x: 2;
+    in-out property <int> cfg-button-y: 3;
+    in-out property <int> cfg-button-up: 4;
+    in-out property <int> cfg-button-down: 5;
+    in-out property <int> cfg-button-left: 6;
+    in-out property <int> cfg-button-right: 7;
+    in-out property <int> cfg-button-l: 8;
+    in-out property <int> cfg-button-r: 9;
+    in-out property <int> cfg-button-select: 10;
+    in-out property <int> cfg-button-start: 11;
+    in-out property <int> cfg-button-zl: 12;
+    in-out property <int> cfg-button-zr: 13;
+    in-out property <int> cfg-button-home: 17;
+    in-out property <int> cfg-button-power: 17;
+    in-out property <int> cfg-button-power-long: 17;
+    in-out property <int> cfg-button-touch1: 17;
+    in-out property <int> cfg-button-touch2: 17;
+
+    // Touch preset coordinate config
+    in-out property <int> cfg-touch1-x: 0;
+    in-out property <int> cfg-touch1-y: 0;
+    in-out property <int> cfg-touch2-x: 0;
+    in-out property <int> cfg-touch2-y: 0;
+
+    // Callbacks
+    callback ip-changed(string);
+    callback invert-y-changed(bool);
+    callback invert-ab-changed(bool);
+    callback invert-xy-changed(bool);
+    callback home-clicked();
+    callback power-clicked();
+    callback power-long-clicked();
+    callback touch-event(float, float, bool);
+    callback save-config(
+        int, int, int, int,   // A, B, X, Y
+        int, int, int, int,   // Up, Down, Left, Right
+        int, int, int, int,   // L, R, Select, Start
+        int, int,             // ZL, ZR
+        int, int, int,        // Home, Power, PowerLong
+        int, int,             // Touch1, Touch2
+        int, int, int, int    // T1x, T1y, T2x, T2y
+    );
+}
+
+component TouchPanel inherits Rectangle {
+    background: #2d2d2d;
+    width: 320px;
+    height: 240px;
+
+    // Touch button 1 indicator (red)
+    if AppBridge.touch-btn1-visible: Rectangle {
+        x: AppBridge.touch-btn1-x * 1px - 3px;
+        y: AppBridge.touch-btn1-y * 1px - 3px;
+        width: 6px;
+        height: 6px;
+        border-radius: 3px;
+        background: red;
+    }
+
+    // Touch button 2 indicator (blue)
+    if AppBridge.touch-btn2-visible: Rectangle {
+        x: AppBridge.touch-btn2-x * 1px - 3px;
+        y: AppBridge.touch-btn2-y * 1px - 3px;
+        width: 6px;
+        height: 6px;
+        border-radius: 3px;
+        background: blue;
+    }
+
+    ta := TouchArea {
+        moved => {
+            if self.pressed {
+                AppBridge.touch-event(self.mouse-x / 1px, self.mouse-y / 1px, true);
+            }
+        }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down {
+                AppBridge.touch-event(self.mouse-x / 1px, self.mouse-y / 1px, true);
+            } else if event.kind == PointerEventKind.up {
+                AppBridge.touch-event(0, 0, false);
+            }
+        }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "Input Redirection Client";
+    preferred-width: 400px;
+    preferred-height: 500px;
+
+    property <[string]> button-options: [
+        "A (bottom)", "B (right)", "X (left)", "Y (top)",
+        "Up", "Down", "Left", "Right",
+        "LB", "RB", "Select", "Start",
+        "LT", "RT", "L3", "R3",
+        "Guide", "None"
+    ];
+
+    TabWidget {
+        Tab {
+            title: "Main";
+            VerticalBox {
+                padding: 10px;
+                spacing: 8px;
+                alignment: start;
+
+                HorizontalBox {
+                    spacing: 8px;
+                    height: 40px;
+                    Text { text: "IP Address:"; vertical-alignment: center; }
+                    ip-edit := LineEdit {
+                        text: AppBridge.ip-address;
+                        placeholder-text: "e.g. 192.168.1.100";
+                        edited => { AppBridge.ip-changed(self.text); }
+                    }
+                }
+
+                CheckBox {
+                    text: "Invert Y Axis";
+                    checked: AppBridge.invert-y;
+                    toggled => { AppBridge.invert-y-changed(self.checked); }
+                }
+
+                CheckBox {
+                    text: "Invert A<->B";
+                    checked: AppBridge.invert-ab;
+                    toggled => { AppBridge.invert-ab-changed(self.checked); }
+                }
+
+                CheckBox {
+                    text: "Invert X<->Y";
+                    checked: AppBridge.invert-xy;
+                    toggled => { AppBridge.invert-xy-changed(self.checked); }
+                }
+
+                HorizontalBox {
+                    spacing: 8px;
+                    height: 45px;
+                    padding: 5px;
+                    Button {
+                        text: "HOME";
+                        min-width: 100px;
+                        min-height: 30px;
+                        clicked => { AppBridge.home-clicked(); }
+                    }
+                    Button {
+                        text: "POWER";
+                        min-width: 100px;
+                        min-height: 30px;
+                        clicked => { AppBridge.power-clicked(); }
+                    }
+                    Button {
+                        text: "POWER (long)";
+                        min-width: 100px;
+                        min-height: 30px;
+                        clicked => { AppBridge.power-long-clicked(); }
+                    }
+                }
+            }
+        }
+
+        Tab {
+            title: "Touch Screen";
+            VerticalBox {
+                padding: 10px;
+                alignment: center;
+                TouchPanel {}
+            }
+        }
+
+        Tab {
+            title: "Button Config";
+            ScrollView {
+                VerticalBox {
+                    padding: 5px;
+                    spacing: 4px;
+
+                    GridBox {
+                        spacing: 4px;
+
+                        Row { Text { text: "3DS A:"; } a-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-a; } }
+                        Row { Text { text: "3DS B:"; } b-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-b; } }
+                        Row { Text { text: "3DS X:"; } x-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-x; } }
+                        Row { Text { text: "3DS Y:"; } y-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-y; } }
+                        Row { Text { text: "3DS Up:"; } up-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-up; } }
+                        Row { Text { text: "3DS Down:"; } dn-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-down; } }
+                        Row { Text { text: "3DS Left:"; } lt-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-left; } }
+                        Row { Text { text: "3DS Right:"; } rt-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-right; } }
+                        Row { Text { text: "3DS L:"; } l-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-l; } }
+                        Row { Text { text: "3DS R:"; } r-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-r; } }
+                        Row { Text { text: "3DS Select:"; } sel-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-select; } }
+                        Row { Text { text: "3DS Start:"; } sta-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-start; } }
+                        Row { Text { text: "3DS ZL:"; } zl-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-zl; } }
+                        Row { Text { text: "3DS ZR:"; } zr-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-zr; } }
+                        Row { Text { text: "Home:"; } hm-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-home; } }
+                        Row { Text { text: "Power:"; } pw-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-power; } }
+                        Row { Text { text: "Power Long:"; } pl-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-power-long; } }
+                        Row { Text { text: "Touch Btn 1:"; } t1-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-touch1; } }
+                        Row { Text { text: "Touch Btn 2:"; } t2-cb := ComboBox { model: button-options; current-index: AppBridge.cfg-button-touch2; } }
+                    }
+
+                    HorizontalBox {
+                        spacing: 8px;
+                        height: 45px;
+                        Text { text: "T1 X:"; vertical-alignment: center; }
+                        t1x := SpinBox { minimum: 0; maximum: 320; value: AppBridge.cfg-touch1-x; }
+                        Text { text: "T1 Y:"; vertical-alignment: center; }
+                        t1y := SpinBox { minimum: 0; maximum: 240; value: AppBridge.cfg-touch1-y; }
+                    }
+
+                    HorizontalBox {
+                        spacing: 8px;
+                        height: 45px;
+                        Text { text: "T2 X:"; vertical-alignment: center; }
+                        t2x := SpinBox { minimum: 0; maximum: 320; value: AppBridge.cfg-touch2-x; }
+                        Text { text: "T2 Y:"; vertical-alignment: center; }
+                        t2y := SpinBox { minimum: 0; maximum: 240; value: AppBridge.cfg-touch2-y; }
+                    }
+
+                    HorizontalBox {
+                        height: 45px;
+                        alignment: center;
+                        Button {
+                            text: "Save";
+                            min-width: 120px;
+                            clicked => {
+                                AppBridge.save-config(
+                                    a-cb.current-index, b-cb.current-index,
+                                    x-cb.current-index, y-cb.current-index,
+                                    up-cb.current-index, dn-cb.current-index,
+                                    lt-cb.current-index, rt-cb.current-index,
+                                    l-cb.current-index, r-cb.current-index,
+                                    sel-cb.current-index, sta-cb.current-index,
+                                    zl-cb.current-index, zr-cb.current-index,
+                                    hm-cb.current-index, pw-cb.current-index,
+                                    pl-cb.current-index,
+                                    t1-cb.current-index, t2-cb.current-index,
+                                    t1x.value, t1y.value, t2x.value, t2y.value
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

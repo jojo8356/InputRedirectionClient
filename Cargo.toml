@@ -1,0 +1,15 @@
+[package]
+name = "input-redirection-client-rs"
+version = "0.1.0"
+edition = "2021"
+description = "Nintendo 3DS input redirection client"
+
+[dependencies]
+slint = "1.9"
+gilrs = "0.11"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+dirs = "6"
+
+[build-dependencies]
+slint-build = "1.9"
